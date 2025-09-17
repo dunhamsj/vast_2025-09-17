@@ -1,0 +1,265 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Beamer Presentation
+% LaTeX Template
+% Version 1.0 (10/11/12)
+%
+% This template has been downloaded from:
+% http://www.LaTeXTemplates.com
+%
+% License:
+% CC BY-NC-SA 3.0 (http://creativecommons.org/licenses/by-nc-sa/3.0/)
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%------------------------------------------------------------------------------%
+%	PACKAGES AND THEMES
+%------------------------------------------------------------------------------%
+
+\documentclass{beamer}
+
+\input{preamble.tex}
+\input{customCommands.tex}
+
+% --- TITLE PAGE SLIDE ---
+
+\title[VAST]{\thornado-\amrex}
+
+\author{Samuel J. Dunham}
+\date{September 17, 2025}
+
+\begin{document}
+
+\begin{frame}
+
+  \maketitle
+
+  \begin{center}The \thornado\ team\end{center}
+  \vspace{-2.0em}
+
+  \begin{center}{\tiny \url{https://endeve.github.io/thornado}}\end{center}
+
+  \vspace{-1.5em}
+
+  \begin{figure}[htb!]
+   \centering
+   \includegraphics[width=0.2\textwidth]{fig.thornado.png}
+  \end{figure}
+
+\end{frame}
+
+\begin{frame}
+
+  \begin{figure}[htb!]
+   \centering
+   \includegraphics[width=0.6\textwidth]{fig.amrex_logo.png}
+  \end{figure}
+
+  \begin{columns}[c]
+
+    \column{0.5\textwidth}
+
+      \begin{itemize}
+        \item
+          \citet{zab2019}
+        \item
+          MPI parallelism on CPUs and GPUs
+        \item
+          Block-structured adaptive mesh refinement (AMR)
+        \item
+          Designed for \blue{finite-volume} codes
+      \end{itemize}
+
+    \column{0.5\textwidth}
+
+      \begin{figure}[htb!]
+       \centering
+       \includegraphics[width=0.8\textwidth]{fig.amrex.png}
+      \end{figure}
+
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}
+
+  \begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.3\textwidth]{fig.thornado_logo.png}
+  \end{figure}
+
+  \begin{center}
+
+    \ul{t}oolkit for
+    \ul{h}igh-\ul{or}der
+    \ul{n}eutrino-r\ul{ad}iation hydr\ul{o}dynamics\\[1em]
+
+  \Fontvi
+  \begin{columns}[c]
+
+    \column{0.5\textwidth}
+
+      \begin{itemize}
+        \item
+          \blue{DG}
+        \item
+          SSPRK/IMEX
+        \item
+          GR (xCFC)
+        \item
+          Hydro\footnote{\citet{ebd2019,dem2020,pbe2021}}
+          (Valencia)
+        \item
+          Spectral neutrino transport\footnote{\citet{lec2021}} (M1)
+        \item
+          Interfaces to tabulated EoS/Opacities
+          (weaklib: \url{https://github.com/starkiller-astro/weaklib})
+      \end{itemize}
+
+    \column{0.5\textwidth}
+
+      \begin{itemize}
+        \item
+          Fluid self-gravity via \poseidon:
+          \url{https://github.com/jrober50/Poseidon}
+        \item
+          GPUs via OpenACC or OpenMP pragmas
+        \item
+          \blue{MPI parallelism and AMR via \amrex:
+          \url{https://github.com/AMReX-Codes/amrex}}
+      \end{itemize}
+
+  \end{columns}
+
+  \end{center}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Discontinuous Galerkin (DG)}
+
+  \Fontvi
+
+  \begin{equation*}
+    u_{h}\left(x,t\right)
+    :=\sum\limits_{i=1}^{N}
+      u_{i}\left(t\right)\,\ell_{i}\left(x\right)
+  \end{equation*}
+
+  \begin{figure}[htb!]
+    \centering
+    \includegraphics[width=0.7\textwidth]{fig.DG_1D.png}
+  \end{figure}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Finite-Volume (low order)}
+
+  \begin{columns}[c]
+
+    \column{0.6\textwidth}
+      Obvious how to ensure conservation
+      \begin{itemize}
+        \item
+          Get fine solution from coarse:
+          $\mathrm{Fine} = \frac{1}{4} \, \mathrm{Coarse}$
+        \item
+          Get coarse solution from fine:
+          $\mathrm{Coarse} = \frac{1}{4} \, \sum\limits_{i=1}^{4} \mathrm{Fine}$
+        \item
+          Replace numerical flux from coarse side of interface with
+          that from fine side of interface:
+          $du/dt
+          = -\frac{1}{\Delta x \, \Delta y} \,
+          \int_{y_{\textsc{l}}}^{y_{\textsc{h}}}
+          \widehat{F}^{x}\Big|_{x^{+}} \, dy + \cdots
+          := -\frac{1}{\Delta x} \,
+          \widehat{F}^{x}\Big|_{x^{+}} + \cdots
+          := -\frac{1}{\Delta x} \, \sum\limits_{k=1}^{2}
+          \widehat{f}^{x,k}\Big|_{x^{+,k}} + \cdots$
+      \end{itemize}
+
+    \column{0.4\textwidth}
+      \begin{figure}[htb!]
+      \centering
+      \includegraphics[width=1.0\textwidth]{fig.dg_1.pdf}
+      \end{figure}
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{DG (2nd order)}
+
+  \begin{columns}[c]
+
+    \column{0.6\textwidth}
+      Not obvious how to ensure conservation
+      \begin{itemize}
+        \item
+          Requires a matrix-vector multiplication
+        \item
+          Contribution of numerical flux to increment
+          has basis functions defined on different level than
+          numerical flux, e.g.,
+          \Fontvi
+          $du_{k} / dt = -\frac{1}{w_{k_{1}} \, w_{k_{2}} \,
+          \Delta x \, \Delta y} \,
+          \int_{y_{\textsc{l}}}^{y_{\textsc{h}}}
+          \widehat{F}^{x} \,
+          \phi_{k_{1}}\,\phi_{k_{2}}\Big|_{x^{+}} \, dy + \cdots
+          :=
+          -\frac{1}{w_{k_{1}} \, \Delta x} \,
+          \red{\widehat{F}^{x}\left(y_{k_{2}}\right)} \,
+          \phi_{k_{1}} \Big|_{x^{+}} + \cdots
+          :=
+          -\sum\limits_{k=1}^{2} \, 
+          \frac{1}{w_{k_{1}} \, \frac{\Delta x}{2}} \sum\limits_{q=1}^{N}
+          w_{q} \, \red{\widehat{f}^{x,k}\left(y^{k}_{q}\right)} \,
+          \phi_{k_{1}} \, \phi_{k_{2}}
+          \Big|_{x_{+}} + \cdots$
+      \end{itemize}
+
+    \column{0.4\textwidth}
+      \begin{figure}[htb!]
+      \centering
+      \includegraphics[width=1.0\textwidth]{fig.dg_2.pdf}
+      \end{figure}
+  \end{columns}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{\citet{db2002}}
+
+  \begin{figure}[htb!] 
+    \centering
+    \includegraphics[width=0.6\textwidth]{fig.dZB2002.pdf}
+  \end{figure}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{Summary}
+
+  \begin{itemize}
+    \item
+      Wrote custom interpolation routine in \amrex\ for DG methods following
+      \citet{schaal2015}
+    \item
+      Wrote the numerical flux integral in a way that can be used by \amrex's
+      existing flux register
+  \end{itemize}
+
+\end{frame}
+
+\begin{frame}
+
+  \Fontvii
+  \bibliography{bibfile.bib}
+  
+\end{frame}
+
+
+\end{document}
+%------------------------------------------------------------------------------%
